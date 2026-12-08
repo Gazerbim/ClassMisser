@@ -1,4 +1,6 @@
 En vrac:
+-> mauvaise logique manger pion
+-> crash server when a player leaves a game after finish...
 -> retirer un max de 'unwrap' du serveur
 -> transition owner lorsque la partie n'a pas commencé
 -> afficher plus d'informations lorsqu'on est dans un lobby

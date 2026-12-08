@@ -6,6 +6,8 @@ mod metagame;
 pub mod services;
 pub mod types;
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use crate::metagame::Metagame;
 use crate::services::pieces_synchronisation;
 
@@ -69,16 +71,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     //connect
     let connected: bool = match args.action {
         Some(_a) => {
+            let mut s = DefaultHasher::new();
+            args.password.hash(&mut s);
+            let password = s.finish();
             if _a == "signup".to_string() {
-                game.connect(args.username, args.password, "new_account")
+                game.connect(args.username, password.to_string(), "new_account")
             } else if _a == "signin" {
-                game.connect(args.username, args.password, "connect")
+                game.connect(args.username, password.to_string(), "connect")
             } else {
                 println!("Cette option n'est pas disponnible... Essayez 'signup' ou 'signin'.");
                 false
             }
         }
-        None => game.connect(args.username, args.password, "connect"),
+        None => {
+            let mut s = DefaultHasher::new();
+            args.password.hash(&mut s);
+            let password = s.finish();
+            game.connect(args.username, password.to_string(), "connect")
+        }
     };
     println!("tried to connect");
     if connected {
