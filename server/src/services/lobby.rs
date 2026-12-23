@@ -132,16 +132,16 @@ impl Lobby {
         for i in 0..self.list_players.len() {
             if self.list_players[i] == *player_token {
                 if i < self.number_of_players as usize {
-                    if self.number_of_players < self.list_players.len() as i8
-                        || self.in_game == false
-                    {
+                    if self.number_of_players < self.list_players.len() as i8 {
                         self.list_players[i] = self.list_players[self.number_of_players as usize];
                         self.list_players.remove(self.number_of_players as usize);
                     } else {
                         if self.player_states[i] != PlayerState::Lost {
+                            println!("disconnected !");
                             self.player_states[i] = PlayerState::Disconnected;
                         } else {
                             self.player_states[i] = PlayerState::RageQuit;
+                            println!("rage quit!");
                         }
                         self.game.set_player_afk_state(i, true);
                         if self.game.get_player_playing() == i as i8
@@ -166,7 +166,7 @@ impl Lobby {
     }
 
     pub fn is_lobby_empty(&self) -> bool {
-        if self.in_game {
+        if self.in_game || self.game.get_player_won() != -1 {
             for i in 0..self.player_states.len() {
                 if self.player_states[i] == PlayerState::Playing
                     || self.player_states[i] == PlayerState::Lost
@@ -220,7 +220,7 @@ impl Lobby {
             Some(_sender) => match request_type {
                 "game" => {
                     let (who, message) = self.game.handle_request(_sender as i8, header, data);
-                    //check si un joueur à perdu, i.e. il est afl dans le jeux mais en state Playing
+                    //check si un joueur à perdu, i.e. il est afk dans le jeux mais en state Playing
                     for i in 0..self.player_states.len() {
                         if self.game.get_player_afk_state(i)
                             && self.player_states[i] == PlayerState::Playing

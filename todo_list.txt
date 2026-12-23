@@ -1,6 +1,6 @@
 En vrac:
 -> mauvaise logique manger pion
--> crash server when a player leaves a game after finish...
+-> impossible de jouer une deuxième partie: quitte la partie automatiquement #pas compris ce que j'ai voulu dire, je crois que c'est fix mais pas sur
 -> retirer un max de 'unwrap' du serveur
 -> transition owner lorsque la partie n'a pas commencé
 -> afficher plus d'informations lorsqu'on est dans un lobby
