@@ -63,6 +63,64 @@ impl Lobbies {
         None
     }
 
+    pub fn get_lobby_name_by_id(&self, id: usize) -> Option<String> {
+        for k in self.list.keys() {
+            if *k == id {
+                return Some(self.list.get(k).unwrap().name.clone());
+            }
+        }
+        None
+    }
+
+    pub fn remove_player_from_lobby(
+        &mut self,
+        player_token: &Token,
+        clients: &Clients,
+        lobby_name: String,
+    ) -> (&str, &str, Value) {
+        let mut type_response = "";
+        let mut response_header = "";
+        let mut data_value: Value = serde_json::json!({});
+        let mut lobby_name_to_delete = "".to_string();
+        for l in self.list.values_mut() {
+            if l.name == lobby_name {
+                let old_player_playing = l.game.get_player_playing();
+                l.remove_player(&player_token);
+                let mut players: Vec<String> = Vec::new();
+                let mut spectators: Vec<String> = Vec::new();
+                for t in l.get_players() {
+                    let username = match clients.get_username(&t) {
+                        Some(_u) => _u,
+                        None => "disconnected".to_string(),
+                    };
+                    players.push(username);
+                }
+                for t in l.get_spectators() {
+                    let username = match clients.get_username(&t) {
+                        Some(_u) => _u,
+                        None => "disconnected".to_string(),
+                    };
+                    spectators.push(username);
+                }
+                let mut player_playing: i8 = -1;
+                if old_player_playing != l.game.get_player_playing() {
+                    player_playing = l.game.get_player_playing();
+                }
+                data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators, "player_playing": player_playing});
+                response_header = "update_players";
+                type_response = "game";
+                if l.is_lobby_empty() {
+                    lobby_name_to_delete = l.name.clone();
+                }
+                break;
+            }
+        }
+        if lobby_name_to_delete != "".to_string() {
+            self.delete_lobby_by_name(lobby_name_to_delete);
+        }
+        (type_response, response_header, data_value)
+    }
+
     pub fn player_disconnection(
         &mut self,
         player_token: &Token,
@@ -80,58 +138,23 @@ impl Lobbies {
             .filter(|k| self.list.get(k).unwrap().is_player_in_game(*player_token))
             .cloned()
             .collect();
-        let mut empty_lobbies: Vec<String> = Vec::new();
         let mut return_messages: Vec<(usize, String)> = Vec::new();
         for k in affected_lobbies {
-            let lobby = self.list.get_mut(&k).unwrap();
-            let old_player_playing = lobby.game.get_player_playing();
-            lobby.remove_player(player_token);
-            if lobby.is_lobby_empty() {
-                empty_lobbies.push(lobby.name.clone());
-            } else {
-                let mut new_players: Vec<String> = Vec::new();
-                let mut spectators: Vec<String> = Vec::new();
-                for t in lobby.get_players() {
-                    let username = match clients.get_username(&t) {
-                        Some(_u) => _u,
-                        None => "disconnected".to_string(),
-                    };
-                    if username != "".to_string() {
-                        new_players.push(username.clone());
-                    }
+            //let lobby = self.list.get_mut(&k).unwrap();
+            match self.get_lobby_name_by_id(k) {
+                Some(_name) => {
+                    let (t, h, v) = self.remove_player_from_lobby(player_token, clients, _name);
+                    let message = serde_json::json!({
+                        "type": t,
+                        "header": h,
+                        "data": serde_json::json!(v)
+                    })
+                    .to_string()
+                        + "$";
+                    return_messages.push((k, message));
                 }
-                for t in lobby.get_spectators() {
-                    let username = match clients.get_username(&t) {
-                        Some(_u) => _u,
-                        None => "disconnected".to_string(),
-                    };
-                    if username != "".to_string() {
-                        spectators.push(username.clone());
-                    }
-                }
-                let mut player_playing: i8 = -1;
-                if old_player_playing == lobby.game.get_player_playing() {
-                    player_playing = lobby.game.get_player_playing();
-                }
-                let message = serde_json::json!({
-                    "type": "game",
-                    "header": "update_players",
-                    "data": {
-                        "new_players": new_players,
-                        "new_spectators": spectators,
-                        "player_playing": player_playing,
-                    }
-                })
-                .to_string()
-                    + "$";
-                return_messages.push((k, message));
-                if lobby.owner == *player_token {
-                    lobby.owner = lobby.list_players[0];
-                }
+                None => {}
             }
-        }
-        for n in empty_lobbies {
-            self.delete_lobby_by_name(n);
         }
 
         return return_messages;
@@ -270,44 +293,16 @@ impl Lobbies {
             }
             "quit_lobby" => {
                 let mut data_value: Value = serde_json::json!({});
-                let mut lobby_name_to_delete = "".to_string();
-                for l in self.list.values_mut() {
-                    let name = data["name"].to_string();
-                    let name = name.clone()[1..name.len() - 1].to_string();
-                    if l.name == name {
-                        let old_player_playing = l.game.get_player_playing();
-                        l.remove_player(&sender);
-                        broadcast = l.name.clone();
-                        let mut players: Vec<String> = Vec::new();
-                        let mut spectators: Vec<String> = Vec::new();
-                        for t in l.get_players() {
-                            let username = match clients.get_username(&t) {
-                                Some(_u) => _u,
-                                None => "disconnected".to_string(),
-                            };
-                            players.push(username);
-                        }
-                        for t in l.get_spectators() {
-                            let username = match clients.get_username(&t) {
-                                Some(_u) => _u,
-                                None => "disconnected".to_string(),
-                            };
-                            spectators.push(username);
-                        }
-                        let mut player_playing: i8 = -1;
-                        if old_player_playing != l.game.get_player_playing() {
-                            player_playing = l.game.get_player_playing();
-                        }
-                        data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators, "player_playing": player_playing});
-                        response_header = "update_players";
-                        type_response = "game";
-                        if l.is_lobby_empty() {
-                            lobby_name_to_delete = l.name.clone();
-                        }
-                        break;
-                    }
+                let name = data["name"].to_string();
+                let name = name.clone()[1..name.len() - 1].to_string();
+                let t;
+                let h;
+                (t, h, data_value) = self.remove_player_from_lobby(&sender, clients, name.clone());
+                if t != "" {
+                    type_response = t;
+                    response_header = h;
+                    broadcast = name;
                 }
-                self.delete_lobby_by_name(lobby_name_to_delete);
                 data_value
             }
             "hello_lobby" => {

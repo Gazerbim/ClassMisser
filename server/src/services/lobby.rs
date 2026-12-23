@@ -42,6 +42,10 @@ impl Lobby {
         self.game.board.get_simplfied_board()
     }
 
+    pub fn get_name(self) -> String {
+        self.name.clone()
+    }
+
     pub fn get_number_players_in_lobby(&self) -> usize {
         self.list_players.len()
     }
