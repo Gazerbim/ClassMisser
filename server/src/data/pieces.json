@@ -33,7 +33,7 @@
         "extendable":true,
         "cost":5,
         "label":"♖",
-        "can_eat_with_basic_move": false,
+        "can_eat_with_basic_move": true,
         "eating_moves": [],
         "team":0,
         "is_king": false
@@ -50,7 +50,7 @@
         "extendable":true,
         "cost":3,
         "label":"♗",
-        "can_eat_with_basic_move": false,
+        "can_eat_with_basic_move": true,
         "eating_moves": [],
         "team":0,
         "is_king": false
@@ -71,7 +71,7 @@
         "extendable":false,
         "cost":3,
         "label":"♘",
-        "can_eat_with_basic_move": false,
+        "can_eat_with_basic_move": true,
         "eating_moves": [],
         "team":0,
         "is_king": false
@@ -92,7 +92,7 @@
         "extendable":true,
         "cost":9,
         "label":"♕",
-        "can_eat_with_basic_move": false,
+        "can_eat_with_basic_move": true,
         "eating_moves": [],
         "team":0,
         "is_king": false
