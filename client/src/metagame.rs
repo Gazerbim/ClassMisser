@@ -542,6 +542,16 @@ impl Metagame {
                 if response.data["accept"].as_bool() == Some(false) {
                     return;
                 }
+                //reset l'état d'une potentielle partie précédente
+                self.game = Game::new();
+                self.chat = Chat::new();
+                self.popup_quit_game = Popup::new(
+                    "Quoi ?! VoUs VoUlEz QuItTeR lA pArTiE ?!!".to_string(),
+                    "non".to_string(),
+                    "oui".to_string(),
+                );
+
+                //initialise réeellement la partie
                 let new_color = match response.data["color"].as_i64() {
                     Some(_c) => _c,
                     None => 5, //si au delà de 5, couleur spectateur

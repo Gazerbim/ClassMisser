@@ -1,7 +1,6 @@
 En vrac:
--> impossible de jouer une deuxième partie: quitte la partie automatiquement
 -> retirer un max de 'unwrap' du serveur
--> transition owner lorsque la partie n'a pas commencé
+-> transition owner lorsque la partie n'a pas commencé: juste supprimer un lobby quand l'owner se déconnecte ?
 -> afficher plus d'informations lorsqu'on est dans un lobby
 -> ajouter indicateur de la dernière pièce qui a bougé
 -> sycrhronisation version client/serveur
