@@ -220,7 +220,7 @@ impl Lobby {
             spectator_usernames.push(username);
         }
         serde_json::json!({
-            "in_game": true,
+            "in_game": self.in_game,
             "board_size": size,
             "number_player": players,
             "players": player_usernames,

@@ -489,16 +489,16 @@ impl Metagame {
                                     .unwrap(),
                             };
                             self.read_game_server_response(false_response);
-                            let req = serde_json::json!({
-                                "type": "lobbies",
-                                "header": "hello_lobby",
-                                "data": serde_json::json!({
-                                    "name": &self.in_lobby.get_name()
-                                })
-                            })
-                            .to_string()
-                                + "$";
-                            self.client.send(&req);
+                            // let req = serde_json::json!({
+                            //     "type": "lobbies",
+                            //     "header": "hello_lobby",
+                            //     "data": serde_json::json!({
+                            //         "name": &self.in_lobby.get_name()
+                            //     })
+                            // })
+                            // .to_string()
+                            //     + "$";
+                            // self.client.send(&req);
                         }
                         Some(false) => {
                             self.state = State::InLobby;
@@ -506,7 +506,17 @@ impl Metagame {
                         None => {
                             self.state = State::InLobby;
                         }
-                    }
+                    };
+                    let req = serde_json::json!({
+                        "type": "lobbies",
+                        "header": "hello_lobby",
+                        "data": serde_json::json!({
+                            "name": &self.in_lobby.get_name()
+                        })
+                    })
+                    .to_string()
+                        + "$";
+                    self.client.send(&req);
                 }
                 None => { //set le nom du lobby en rouge pour signifier une erreur
                 }
@@ -542,6 +552,14 @@ impl Metagame {
                     self.in_lobby.reset();
                 }
             }
+            "update_lobby_info" => match response.data["total_connected"].as_i64() {
+                Some(_n) => {
+                    if _n >= 0 {
+                        self.in_lobby.set_number_connected(_n as usize);
+                    }
+                }
+                None => {}
+            },
             _ => {}
         }
     }

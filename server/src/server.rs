@@ -286,6 +286,7 @@ impl Server {
     // Envoi à un seul client
     pub fn send_to_client(&mut self, token: Token, message: &str) -> io::Result<()> {
         if let Some(client) = self.clients.list.get_mut(&token) {
+            println!("send to {}: {}", token.0, message);
             client.outgoing.extend_from_slice(message.as_bytes());
 
             self.update_client_interest(token)?;

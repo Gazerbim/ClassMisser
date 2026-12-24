@@ -110,17 +110,23 @@ impl Lobbies {
                     lobby_name_to_delete = l.name.clone();
                     //pas besoin de massage, plus de joueurs dans le lobby
                 } else {
-                    if removed_index == 0 && !l.lobby_is_in_game() && l.get_lobby_winner() == -1 {
-                        //si on n'est pas en jeux, le joueur d'inexe 0 est l'owner
-                        // si l'owner quitte son propre lobby avant que la partie ne soit lancée, on supprime le lobby
-                        // car trop galère de récupérer les pseudos pour un nouvel owner
-                        data_value = serde_json::json!({"action": "quit_lobby"});
-                        response_header = "quit_lobby";
-                        type_response = "lobbies";
-                    } else {
+                    if l.lobby_is_in_game() {
                         data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators, "player_playing": player_playing});
                         response_header = "update_players";
                         type_response = "game";
+                    } else if l.get_lobby_winner() == -1 {
+                        if removed_index == 0 {
+                            //si on n'est pas en jeux, le joueur d'inexe 0 est l'owner
+                            // si l'owner quitte son propre lobby avant que la partie ne soit lancée, on supprime le lobby
+                            // car trop galère de récupérer les pseudos pour un nouvel owner
+                            data_value = serde_json::json!({"action": "quit_lobby"});
+                            response_header = "quit_lobby";
+                            type_response = "lobbies";
+                        } else {
+                            data_value = serde_json::json!({"total_connected": &l.get_number_players_in_lobby()});
+                            response_header = "update_lobby_info";
+                            type_response = "lobbies";
+                        }
                     }
                 }
                 break;
@@ -291,8 +297,9 @@ impl Lobbies {
                             let player_color = l.add_player(sender);
                             let name = data["name"].to_string();
                             added = name.clone()[1..(name.len() - 1)].to_string();
+                            lobby_info = l.get_lobby_info(clients);
                             if l.lobby_is_in_game() {
-                                lobby_info = l.get_lobby_info(clients);
+                                //lobby_info = l.get_lobby_info(clients);
                                 lobby_info["color"] =
                                     Value::Number(Number::from_f64(player_color as f64).unwrap());
                             }
@@ -339,9 +346,14 @@ impl Lobbies {
                             };
                             spectators.push(username);
                         }
-                        data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators});
-                        response_header = "update_players";
-                        type_response = "game";
+                        if l.lobby_is_in_game() {
+                            type_response = "game";
+                            response_header = "update_players";
+                            data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators});
+                        } else {
+                            response_header = "update_lobby_info";
+                            data_value = serde_json::json!({ "total_connected": players.len() + spectators.len() });
+                        }
                         break;
                     }
                 }

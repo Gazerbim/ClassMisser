@@ -1,6 +1,5 @@
 En vrac:
 -> retirer un max de 'unwrap' du serveur
--> afficher plus d'informations lorsqu'on est dans un lobby
 -> ajouter indicateur de la dernière pièce qui a bougé
 -> sycrhronisation version client/serveur
 -> mettre le chat directement dans le lobby plutot que dans la partie
