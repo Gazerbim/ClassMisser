@@ -521,6 +521,7 @@ impl Metagame {
                 }
             },
             "grant_ownership" => match response.data["name"].as_str() {
+                //A priori plus utilisé
                 Some(_n) => {
                     if self.in_lobby.get_name() == _n[1..(_n.len() - 1)].to_string() {
                         self.in_lobby.set_creator(true);
@@ -530,6 +531,17 @@ impl Metagame {
                 }
                 None => {}
             },
+            "quit_lobby" => {
+                let mut req =
+                    "{\"type\": \"lobbies\",\"header\": \"quit_lobby\", \"data\": { \"name\": \""
+                        .to_string();
+                req.push_str(&self.in_lobby.get_name());
+                req.push_str("\"}}$");
+                if self.client.send(&req) {
+                    self.state = State::Home;
+                    self.in_lobby.reset();
+                }
+            }
             _ => {}
         }
     }

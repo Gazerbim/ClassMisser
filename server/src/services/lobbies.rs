@@ -85,7 +85,7 @@ impl Lobbies {
         for l in self.list.values_mut() {
             if l.name == lobby_name {
                 let old_player_playing = l.game.get_player_playing();
-                l.remove_player(&player_token);
+                let removed_index = l.remove_player(&player_token);
                 let mut players: Vec<String> = Vec::new();
                 let mut spectators: Vec<String> = Vec::new();
                 for t in l.get_players() {
@@ -106,11 +106,22 @@ impl Lobbies {
                 if old_player_playing != l.game.get_player_playing() {
                     player_playing = l.game.get_player_playing();
                 }
-                data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators, "player_playing": player_playing});
-                response_header = "update_players";
-                type_response = "game";
                 if l.is_lobby_empty() {
                     lobby_name_to_delete = l.name.clone();
+                    //pas besoin de massage, plus de joueurs dans le lobby
+                } else {
+                    if removed_index == 0 && !l.lobby_is_in_game() && l.get_lobby_winner() == -1 {
+                        //si on n'est pas en jeux, le joueur d'inexe 0 est l'owner
+                        // si l'owner quitte son propre lobby avant que la partie ne soit lancée, on supprime le lobby
+                        // car trop galère de récupérer les pseudos pour un nouvel owner
+                        data_value = serde_json::json!({"action": "quit_lobby"});
+                        response_header = "quit_lobby";
+                        type_response = "lobbies";
+                    } else {
+                        data_value = serde_json::json!({ "new_players": players, "new_spectators": spectators, "player_playing": player_playing});
+                        response_header = "update_players";
+                        type_response = "game";
+                    }
                 }
                 break;
             }
@@ -301,7 +312,7 @@ impl Lobbies {
                 if t != "" {
                     type_response = t;
                     response_header = h;
-                    broadcast = name;
+                    broadcast = name.clone();
                 }
                 data_value
             }

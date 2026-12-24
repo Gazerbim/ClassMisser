@@ -42,6 +42,23 @@ impl Lobby {
         self.game.board.get_simplfied_board()
     }
 
+    pub fn change_owner(&mut self) -> Token {
+        for i in 0..self.list_players.len() {
+            if i < self.player_states.len() {
+                if self.player_states[i] != PlayerState::Disconnected
+                    || self.player_states[i] != PlayerState::RageQuit
+                {
+                    self.owner = self.list_players[i];
+                    return self.owner;
+                }
+            } else {
+                self.owner = self.list_players[i];
+                return self.owner;
+            }
+        }
+        Token(0)
+    }
+
     pub fn get_name(self) -> String {
         self.name.clone()
     }
@@ -127,6 +144,10 @@ impl Lobby {
 
     pub fn lobby_is_in_game(&self) -> bool {
         self.in_game
+    }
+
+    pub fn get_lobby_winner(&self) -> i8 {
+        self.game.get_player_won()
     }
 
     pub fn remove_player(&mut self, player_token: &Token) -> usize {
