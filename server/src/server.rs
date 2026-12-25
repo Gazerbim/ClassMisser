@@ -57,7 +57,12 @@ impl Server {
         info!("Serveur démarré sur {}:{}", self.address, self.port);
 
         loop {
-            self.poll.poll(&mut events, None)?;
+            match self.poll.poll(&mut events, None) {
+                Ok(()) => {}
+                Err(_e) => {
+                    error!("poll error: {}", _e);
+                }
+            };
 
             for event in events.iter() {
                 let token = event.token();
@@ -66,12 +71,22 @@ impl Server {
 
                 // Nouvelle connexion
                 if token == SERVER {
-                    self.accept_connections(&mut listener, &mut next_token)?;
+                    match self.accept_connections(&mut listener, &mut next_token) {
+                        Ok(()) => {}
+                        Err(_e) => {
+                            error!("Accept connection level, {}", _e);
+                        }
+                    };
                     continue;
                 }
 
                 // Événement client
-                self.handle_client_event(token, readable, writable)?;
+                match self.handle_client_event(token, readable, writable) {
+                    Ok(()) => {}
+                    Err(_e) => {
+                        error!("Client event level, {}", _e);
+                    }
+                };
             }
         }
     }
@@ -113,15 +128,16 @@ impl Server {
         Ok(())
     }
 
-    fn disconnect_client(&mut self, token: Token) {
+    fn disconnect_client(&mut self, token: Token) -> io::Result<()> {
         if let Some(mut client) = self.clients.list.remove(&token) {
             let messages = self.lobbies.player_disconnection(&token, &self.clients);
             for (lobby_id, message) in messages {
-                self.broadcast_to_lobby(lobby_id, &message).unwrap();
+                self.broadcast_to_lobby(lobby_id, &message)?;
             }
             let _ = self.poll.registry().deregister(&mut client.socket);
             info!("Client {:?} déconnecté", token);
         }
+        Ok(())
     }
 
     // CLIENT EVENT MANAGEMENT
@@ -176,9 +192,9 @@ impl Server {
         let mut messages = Vec::new();
         let mut disconnected = false;
 
-        for e in self.clients.list.keys() {
-            self.clients.list.get(&e).unwrap();
-        }
+        // for e in self.clients.list.keys() {
+        //     self.clients.list.get(&e).unwrap();
+        // }
         if let Some(client) = self.clients.list.get_mut(&token) {
             let mut temp = [0u8; 4096];
 
@@ -369,7 +385,13 @@ impl Server {
                     "get_points" => match self.clients.get_username(&sender) {
                         None => {}
                         Some(_u) => {
-                            let points = self.account_manager.get_user_points(&_u);
+                            let points = match self.account_manager.get_user_points(&_u) {
+                                Ok(_p) => _p as i32,
+                                Err(_e) => {
+                                    error!("Polars: {}", _e);
+                                    0 as i32
+                                }
+                            };
                             let response = serde_json::json!({
                                 "type": "server",
                                 "header": "points",
@@ -395,7 +417,7 @@ impl Server {
                         if lobby != "".to_string() {
                             match self.lobbies.get_lobby_id_by_name(&lobby) {
                                 Some(_id) => {
-                                    self.broadcast_to_lobby(_id, &response).unwrap();
+                                    self.broadcast_to_lobby(_id, &response)?;
                                 }
                                 None => {}
                             };
@@ -409,50 +431,81 @@ impl Server {
                 }
 
                 ("game", _) => {
-                    let lobby_name = request.data["lobby_name"].as_str().unwrap().to_string();
+                    let lobby_name = match request.data["lobby_name"].as_str() {
+                        Some(_s) => _s.to_string(),
+                        None => "".to_string(),
+                    };
+                    //pas fou comme logique, faudrait pouvoir get un lobby par son nom, plutôt que forcément passer par son id
                     match self.lobbies.get_lobby_id_by_name(&lobby_name) {
                         Some(id) => {
-                            let l = self.lobbies.list.get_mut(&id).unwrap();
-                            let (receiver, response) = l.handle_request(
-                                sender,
-                                "game",
-                                request.header.as_str(),
-                                &request.data,
-                                &self.account_manager,
-                                &self.clients,
-                            );
-                            if response != "".to_string() {
-                                if receiver == Token(0) {
-                                    self.broadcast_to_lobby(id, response.as_str()).unwrap();
-                                } else {
-                                    self.send_to_client(receiver, response.as_str()).unwrap();
+                            match self.lobbies.list.get_mut(&id) {
+                                Some(l) => {
+                                    let (receiver, response) = l.handle_request(
+                                        sender,
+                                        "game",
+                                        request.header.as_str(),
+                                        &request.data,
+                                        &self.account_manager,
+                                        &self.clients,
+                                    );
+                                    if response != "".to_string() {
+                                        if receiver == Token(0) {
+                                            self.broadcast_to_lobby(id, response.as_str())?;
+                                        } else {
+                                            self.send_to_client(receiver, response.as_str())?;
+                                        }
+                                    }
                                 }
-                            }
+                                None => {
+                                    return Err(io::Error::new(
+                                        io::ErrorKind::NotFound,
+                                        "Lobby introuvable",
+                                    ));
+                                }
+                            };
                         }
                         None => {
-                            error!("Lobby {} not found", lobby_name)
+                            return Err(io::Error::new(
+                                io::ErrorKind::NotFound,
+                                "Lobby introuvable",
+                            ));
                         }
                     }
                 }
                 ("chat", _) => {
-                    let lobby_name = request.data["lobby_name"].as_str().unwrap().to_string();
+                    let lobby_name = match request.data["lobby_name"].as_str() {
+                        Some(_name) => _name.to_string(),
+                        None => "".to_string(),
+                    };
                     match self.lobbies.get_lobby_id_by_name(&lobby_name) {
                         Some(id) => {
-                            let l = self.lobbies.list.get_mut(&id).unwrap();
-                            let (r, response) = l.handle_request(
-                                sender,
-                                "chat",
-                                request.header.as_str(),
-                                &request.data,
-                                &self.account_manager,
-                                &self.clients,
-                            );
-                            if response != "".to_string() {
-                                self.broadcast_to_lobby(id, response.as_str()).unwrap();
-                            }
+                            match self.lobbies.list.get_mut(&id) {
+                                Some(l) => {
+                                    let (r, response) = l.handle_request(
+                                        sender,
+                                        "chat",
+                                        request.header.as_str(),
+                                        &request.data,
+                                        &self.account_manager,
+                                        &self.clients,
+                                    );
+                                    if response != "".to_string() {
+                                        self.broadcast_to_lobby(id, response.as_str())?;
+                                    }
+                                }
+                                None => {
+                                    return Err(io::Error::new(
+                                        io::ErrorKind::NotFound,
+                                        "Lobby introuvable",
+                                    ));
+                                }
+                            };
                         }
                         None => {
-                            error!("Lobby {} not found", lobby_name)
+                            return Err(io::Error::new(
+                                io::ErrorKind::NotFound,
+                                "Lobby introuvable",
+                            ));
                         }
                     }
                 }
@@ -514,38 +567,43 @@ impl Server {
 
         info!("Tentative de connection au compte {}", username);
 
-        if self
+        match self
             .account_manager
             .login(username.to_string(), password.to_string())
         {
-            let accepted = self
-                .players
-                .add_player(sender, Player::new(String::from(username)));
+            Ok(_) => {
+                let accepted = self
+                    .players
+                    .add_player(sender, Player::new(String::from(username)));
 
-            self.clients
-                .set_client_connection_state(&sender, true, username.to_string());
+                self.clients
+                    .set_client_connection_state(&sender, true, username.to_string())?;
 
-            return self.send_to_client(
-                sender,
-                &Self::make_response(
-                    "username",
-                    "connection",
-                    serde_json::json!({
-                        "accept": accepted,
-                    }),
-                ),
-            );
+                return self.send_to_client(
+                    sender,
+                    &Self::make_response(
+                        "username",
+                        "connection",
+                        serde_json::json!({
+                            "accept": accepted,
+                        }),
+                    ),
+                );
+            }
+            Err(_e) => {
+                error!("Polars: {}", _e);
+                return self.send_to_client(
+                    sender,
+                    &Self::make_response(
+                        "username",
+                        "connection",
+                        serde_json::json!({
+                            "accept": "false"
+                        }),
+                    ),
+                );
+            }
         }
-        return self.send_to_client(
-            sender,
-            &Self::make_response(
-                "username",
-                "connection",
-                serde_json::json!({
-                    "accept": "false"
-                }),
-            ),
-        );
     }
 
     fn handle_new_account(&mut self, sender: Token, data: &Value) -> io::Result<()> {
@@ -554,38 +612,43 @@ impl Server {
 
         info!("Tentative de création du compte {}", username);
 
-        if self
+        match self
             .account_manager
             .create_account(username.to_string(), password.to_string())
         {
-            let accepted = self
-                .players
-                .add_player(sender, Player::new(String::from(username)));
+            Ok(_) => {
+                let accepted = self
+                    .players
+                    .add_player(sender, Player::new(String::from(username)));
 
-            self.clients
-                .set_client_connection_state(&sender, true, username.to_string());
+                self.clients
+                    .set_client_connection_state(&sender, true, username.to_string())?;
 
-            return self.send_to_client(
-                sender,
-                &Self::make_response(
-                    "username",
-                    "connection",
-                    serde_json::json!({
-                        "accept": accepted
-                    }),
-                ),
-            );
+                return self.send_to_client(
+                    sender,
+                    &Self::make_response(
+                        "username",
+                        "connection",
+                        serde_json::json!({
+                            "accept": accepted
+                        }),
+                    ),
+                );
+            }
+            Err(_e) => {
+                error!("Polars: {}", _e);
+                return self.send_to_client(
+                    sender,
+                    &Self::make_response(
+                        "username",
+                        "connection",
+                        serde_json::json!({
+                            "accept": "false"
+                        }),
+                    ),
+                );
+            }
         }
-        return self.send_to_client(
-            sender,
-            &Self::make_response(
-                "username",
-                "connection",
-                serde_json::json!({
-                    "accept": "false"
-                }),
-            ),
-        );
     }
 
     // GAME
@@ -650,8 +713,7 @@ impl Server {
                             "spectators": spectators
                         }),
                     ),
-                )
-                .unwrap();
+                )?;
             }
 
             Ok(())

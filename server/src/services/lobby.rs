@@ -1,4 +1,4 @@
-use log::debug;
+use log::{debug, error};
 use mio::Token;
 use serde_json::Value;
 use std::usize::MAX;
@@ -208,12 +208,12 @@ impl Lobby {
         let players = self.number_of_players;
         let mut player_usernames: Vec<String> = Vec::new();
         for t in self.get_players() {
-            let username = clients.get_username(&t).unwrap();
+            let username = clients.get_username(&t).unwrap_or("not found".to_string());
             player_usernames.push(username);
         }
         let mut spectator_usernames: Vec<String> = Vec::new();
         for t in self.get_spectators() {
-            let username = clients.get_username(&t).unwrap();
+            let username = clients.get_username(&t).unwrap_or("not found".to_string());
             spectator_usernames.push(username);
         }
         serde_json::json!({
@@ -255,13 +255,22 @@ impl Lobby {
                             match clients.get_username(&self.list_players[i as usize]) {
                                 None => {}
                                 Some(_u) => {
-                                    let points = points_manager.get_user_points(&_u) as i32;
-                                    points_manager
-                                        .set_user_points(
-                                            &_u,
-                                            points + self.game.get_elo_changes()[i as usize],
-                                        )
-                                        .unwrap();
+                                    let points = match points_manager.get_user_points(&_u) {
+                                        Ok(_p) => _p as i32,
+                                        Err(_e) => {
+                                            error!("Polars: {}", _e);
+                                            0 as i32
+                                        }
+                                    };
+                                    match points_manager.set_user_points(
+                                        &_u,
+                                        points + self.game.get_elo_changes()[i as usize],
+                                    ) {
+                                        Ok(()) => {}
+                                        Err(_e) => {
+                                            error!("{}", _e)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -280,7 +289,13 @@ impl Lobby {
                     }
                 }
                 "chat" => {
-                    let mut n_sender = self.list_players.iter().position(|&t| t == sender).unwrap();
+                    let mut n_sender = match self.list_players.iter().position(|&t| t == sender) {
+                        Some(_n) => _n,
+                        None => {
+                            error!("Did not find sender number. Used 5 instead (sepctator value).");
+                            5
+                        }
+                    };
                     if n_sender >= self.number_of_players as usize {
                         n_sender = 5;
                     }

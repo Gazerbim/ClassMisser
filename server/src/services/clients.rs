@@ -1,6 +1,7 @@
 use mio::Token;
 use mio::net::TcpStream;
 use std::collections::HashMap;
+use std::io;
 
 pub struct Client {
     pub socket: TcpStream,
@@ -42,8 +43,10 @@ impl Clients {
     }
 
     pub fn get_connection_value(&self, token: &Token) -> bool {
-        let c = self.list.get(token).unwrap();
-        c.connection_state
+        match self.list.get(token) {
+            Some(_c) => _c.connection_state,
+            None => false,
+        }
     }
 
     pub fn get_username(&self, token: &Token) -> Option<String> {
@@ -53,9 +56,21 @@ impl Clients {
         }
     }
 
-    pub fn set_client_connection_state(&mut self, token: &Token, state: bool, username: String) {
-        let c = self.list.get_mut(token).unwrap();
-        c.connection_state = state;
-        c.username = username;
+    pub fn set_client_connection_state(
+        &mut self,
+        token: &Token,
+        state: bool,
+        username: String,
+    ) -> io::Result<()> {
+        match self.list.get_mut(token) {
+            Some(_c) => {
+                _c.connection_state = state;
+                _c.username = username;
+            }
+            None => {
+                return Err(io::Error::new(io::ErrorKind::NotFound, "Client not found"));
+            }
+        };
+        Ok(())
     }
 }

@@ -1,6 +1,7 @@
+use log::error;
 use polars::{
     df,
-    error::PolarsResult,
+    error::{ErrString, PolarsResult},
     io::{
         SerReader, SerWriter,
         csv::{read::CsvReader, write::CsvWriter},
@@ -21,45 +22,52 @@ impl AccountManager {
         AccountManager {}
     }
 
-    pub fn login(&self, username: String, password: String) -> bool {
+    pub fn login(&self, username: String, password: String) -> PolarsResult<()> {
         let polar = CsvReadOptions::default()
             .with_has_header(true)
-            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))
-            .unwrap()
-            .finish()
-            .unwrap();
+            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))?
+            .finish()?;
 
-        let users = polar.column("username").unwrap();
-        let index = self.get_user_index(users, &username);
+        let users = polar.column("username")?;
+        let index = match self.get_user_index(users, &username) {
+            Ok(_i) => _i,
+            Err(_e) => {
+                error!("User {} index not found. Polars: {}", username, _e);
+                -1
+            }
+        };
         if index >= 0 {
-            let pass = polar
-                .column("password")
-                .unwrap()
-                .get(index as usize)
-                .unwrap()
-                .to_string();
+            let pass = polar.column("password")?.get(index as usize)?.to_string();
             let pass = pass.clone()[1..pass.len() - 1].to_string();
             if password == pass {
-                return true;
+                return Ok(());
             }
         }
-        false
+        Err(polars::error::PolarsError::NoData(ErrString::from(
+            "No user found",
+        )))
     }
 
-    pub fn create_account(&self, username: String, password: String) -> bool {
+    pub fn create_account(&self, username: String, password: String) -> PolarsResult<()> {
         let polar = CsvReadOptions::default()
             .with_has_header(true)
-            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))
-            .unwrap()
-            .finish()
-            .unwrap();
-        let users = polar.column("username").unwrap();
-        let exists = self.get_user_index(users, &username);
+            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))?
+            .finish()?;
+        let users = polar.column("username")?;
+        let exists = match self.get_user_index(users, &username) {
+            Ok(_i) => _i,
+            Err(_e) => {
+                error!("User {} index not found. Polars: {}", username, _e);
+                -1
+            }
+        };
         if exists == -1 {
-            self.append_row(username, password).unwrap();
-            return true;
+            self.append_row(username, password)?;
+            return Ok(());
         }
-        false
+        Err(polars::error::PolarsError::Duplicate(ErrString::from(
+            "This user already exists",
+        )))
     }
 
     fn append_row(&self, username: String, password: String) -> PolarsResult<()> {
@@ -94,36 +102,44 @@ impl AccountManager {
         Ok(())
     }
 
-    fn get_user_index(&self, users: &Series, username: &String) -> i32 {
+    fn get_user_index(&self, users: &Series, username: &String) -> PolarsResult<i32> {
         for i in 0..users.len() {
-            let specific_user = users.get(i).unwrap().to_string();
+            let specific_user = users.get(i)?.to_string();
             let specific_user = specific_user.clone()[1..specific_user.len() - 1].to_string();
             if *username == specific_user {
-                return i as i32;
+                return Ok(i as i32);
             }
         }
-        -1
+        return Err(polars::error::PolarsError::NoData(ErrString::from(
+            "User not found",
+        )));
     }
 
-    pub fn get_user_points(&self, username: &String) -> usize {
+    pub fn get_user_points(&self, username: &String) -> PolarsResult<usize> {
         let polar = CsvReadOptions::default()
             .with_has_header(true)
-            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))
-            .unwrap()
-            .finish()
-            .unwrap();
-        let users = polar.column("username").unwrap();
-        let index = self.get_user_index(users, &username);
+            .try_into_reader_with_file_path(Some("src/data/accounts.csv".into()))?
+            .finish()?;
+        let users = polar.column("username")?;
+        let index = match self.get_user_index(users, &username) {
+            Ok(_i) => _i,
+            Err(_e) => {
+                error!("User {} index not found. Polars: {}", username, _e);
+                -1
+            }
+        };
         if index >= 0 {
-            let points = polar.column("points").unwrap().get(index as usize).unwrap();
+            let points = polar.column("points")?.get(index as usize)?;
             if points.is_integer() {
-                let points = points.try_extract::<i32>().unwrap();
+                let points = points.try_extract::<i32>()?;
                 if points >= 0 {
-                    return points as usize;
+                    return Ok(points as usize);
                 }
             }
         }
-        0
+        Err(polars::error::PolarsError::NoData(ErrString::from(
+            "Player not found",
+        )))
     }
 
     pub fn set_user_points(&self, username: &String, points: i32) -> PolarsResult<()> {

@@ -43,15 +43,23 @@ impl Lobbies {
     }
 
     pub fn get_clients_from_lobby(&self, id: usize) -> Vec<Token> {
-        self.list.get(&id).unwrap().get_all_players()
+        match self.list.get(&id) {
+            Some(_l) => _l.get_all_players(),
+            None => {
+                error!("Lobby with id {} not found...", id);
+                Vec::new()
+            }
+        }
     }
 
-    // pub fn get_players_from_lobby(&self, id: usize) -> Vec<Token> {
-    //     self.list.get(&id).unwrap().get_players()
-    // }
-
     pub fn get_spectators_from_lobby(&self, id: usize) -> Vec<Token> {
-        self.list.get(&id).unwrap().get_spectators()
+        match self.list.get(&id) {
+            Some(_l) => _l.get_spectators(),
+            None => {
+                error!("Lobby with id {} not found...", id);
+                Vec::new()
+            }
+        }
     }
 
     pub fn get_lobby_id_by_name(&self, name: &String) -> Option<usize> {
@@ -183,10 +191,13 @@ impl Lobbies {
         number_team: i8,
         board_size: usize,
     ) -> (Vec<usize>, Vec<usize>, Vec<i8>) {
-        self.list
-            .get_mut(&id)
-            .unwrap()
-            .start_game(number_team, board_size)
+        match self.list.get_mut(&id) {
+            Some(_l) => _l.start_game(number_team, board_size),
+            None => {
+                error!("Lobby not found to start the game");
+                (Vec::new(), Vec::new(), Vec::new())
+            }
+        }
     }
 
     pub fn delete_lobby_by_name(&mut self, name: String) {
@@ -300,8 +311,10 @@ impl Lobbies {
                             lobby_info = l.get_lobby_info(clients);
                             if l.lobby_is_in_game() {
                                 //lobby_info = l.get_lobby_info(clients);
-                                lobby_info["color"] =
-                                    Value::Number(Number::from_f64(player_color as f64).unwrap());
+                                lobby_info["color"] = Value::Number(
+                                    Number::from_f64(player_color as f64)
+                                        .unwrap_or(Number::from(5)),
+                                );
                             }
                         }
                     }
