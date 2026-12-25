@@ -1,7 +1,7 @@
-use std::collections::HashMap;
-
+use log::{debug, error, info};
 use mio::Token;
 use serde_json::{Number, Value};
+use std::collections::HashMap;
 
 use crate::services::{
     chat::Chat,
@@ -190,7 +190,7 @@ impl Lobbies {
     }
 
     pub fn delete_lobby_by_name(&mut self, name: String) {
-        println!("removing lobby {}", &name);
+        info!("removing lobby {}", &name);
         let to_remove: Vec<usize> = self
             .list
             .keys()

@@ -5,6 +5,8 @@ use std::io::{self, Read, Write};
 
 use std::net::SocketAddr;
 
+use log::{debug, error, info};
+
 use crate::services::account_manager::AccountManager;
 use crate::services::clients::{Client, Clients};
 use crate::services::game_services::pieces;
@@ -52,7 +54,7 @@ impl Server {
 
         let mut next_token = 1;
 
-        println!("Serveur démarré sur {}:{}", self.address, self.port);
+        info!("Serveur démarré sur {}:{}", self.address, self.port);
 
         loop {
             self.poll.poll(&mut events, None)?;
@@ -87,7 +89,7 @@ impl Server {
                     let token = Token(*next_token);
                     *next_token += 1;
 
-                    println!("Connexion : {}", addr);
+                    info!("Connexion : {}", addr);
 
                     self.poll
                         .registry()
@@ -118,7 +120,7 @@ impl Server {
                 self.broadcast_to_lobby(lobby_id, &message).unwrap();
             }
             let _ = self.poll.registry().deregister(&mut client.socket);
-            println!("Client {:?} déconnecté", token);
+            info!("Client {:?} déconnecté", token);
         }
     }
 
@@ -140,7 +142,7 @@ impl Server {
             // Traitement des messages reçus
             if !disconnected {
                 for message in messages {
-                    println!("Client {:?} : {}", token, message);
+                    info!("Client {:?} : {}", token, message);
 
                     self.handle_message(token, &message)?;
                 }
@@ -197,7 +199,7 @@ impl Server {
                                 .trim_end_matches('\r')
                                 .to_string();
 
-                            println!("message = {}", &message);
+                            debug!("message = {}", &message);
                             messages.push(message);
                         }
                     }
@@ -286,7 +288,7 @@ impl Server {
     // Envoi à un seul client
     pub fn send_to_client(&mut self, token: Token, message: &str) -> io::Result<()> {
         if let Some(client) = self.clients.list.get_mut(&token) {
-            println!("send to {}: {}", token.0, message);
+            debug!("send to {}: {}", token.0, message);
             client.outgoing.extend_from_slice(message.as_bytes());
 
             self.update_client_interest(token)?;
@@ -324,7 +326,7 @@ impl Server {
         let parsed: Value = match serde_json::from_str(message) {
             Ok(value) => value,
             Err(e) => {
-                eprintln!("JSON invalide : {}", e);
+                error!("JSON invalide : {}", e);
 
                 return self.send_to_client(
                     sender,
@@ -343,7 +345,7 @@ impl Server {
         let request: Request = match serde_json::from_value(request_value.clone()) {
             Ok(request) => request,
             Err(e) => {
-                eprintln!("Requête invalide : {}", e);
+                error!("Requête invalide : {}", e);
 
                 return self.send_to_client(
                     sender,
@@ -356,7 +358,7 @@ impl Server {
             }
         };
 
-        println!(
+        debug!(
             "Requête reçue : type={}, header={}",
             request.request_type, request.header
         );
@@ -428,7 +430,7 @@ impl Server {
                             }
                         }
                         None => {
-                            println!("Lobby {} not found", lobby_name)
+                            error!("Lobby {} not found", lobby_name)
                         }
                     }
                 }
@@ -450,12 +452,12 @@ impl Server {
                             }
                         }
                         None => {
-                            println!("Lobby {} not found", lobby_name)
+                            error!("Lobby {} not found", lobby_name)
                         }
                     }
                 }
                 ("send_pieces", _) => {
-                    println!("send_pieces request received from client {:?}", sender);
+                    debug!("send_pieces request received from client {:?}", sender);
                     let pieces_json = pieces::Pieces::read_pieces_from_json_file();
                     self.send_to_client(
                         sender,
@@ -467,7 +469,7 @@ impl Server {
                     )?;
                 }
                 _ => {
-                    eprintln!(
+                    error!(
                         "Requête inconnue : {} / {}",
                         request.request_type, request.header
                     );
@@ -482,7 +484,7 @@ impl Server {
                     self.handle_new_account(sender, &request.data)?;
                 }
                 _ => {
-                    eprintln!(
+                    error!(
                         "Requête inconnue : {} / {}",
                         request.request_type, request.header
                     );
@@ -510,10 +512,7 @@ impl Server {
         let username = data.get("username").and_then(Value::as_str).unwrap_or("");
         let password = data.get("password").and_then(Value::as_str).unwrap_or("");
 
-        println!(
-            "Tentative de connection au compte {} avec le mot de passe {}",
-            username, password
-        );
+        info!("Tentative de connection au compte {}", username);
 
         if self
             .account_manager
@@ -553,10 +552,7 @@ impl Server {
         let username = data.get("username").and_then(Value::as_str).unwrap_or("");
         let password = data.get("password").and_then(Value::as_str).unwrap_or("");
 
-        println!(
-            "Tentative de création du compte {} avec le mot de passe {}",
-            username, password
-        );
+        info!("Tentative de création du compte {}", username);
 
         if self
             .account_manager

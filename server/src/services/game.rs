@@ -1,8 +1,8 @@
-use std::fs;
-
 use array2d::Array2D;
+use log::{debug, error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::fs;
 
 use crate::services::account_manager::AccountManager;
 use crate::services::game_services::board::Board;
@@ -87,7 +87,7 @@ impl Game {
 
     /// passe la main au joueur suivant.
     pub fn end_turn(&mut self) {
-        println!("end turn");
+        debug!("end turn");
         let mut non_blocking = 0;
         self.player_playing = (self.player_playing + 1) % self.team_number;
         while self.afk_players[self.player_playing as usize] && non_blocking < self.team_number * 2
@@ -275,7 +275,7 @@ impl Game {
                     || sender >= self.team_number
                     || !self.has_moved
                 {
-                    println!(
+                    debug!(
                         "spawn_piece: sender {} is not the player playing {} or has_moved {}",
                         sender, self.player_playing, self.has_moved
                     );
@@ -287,7 +287,7 @@ impl Game {
 
                 if piece < 1 || piece > count || x >= size || y >= size || self.board.get(x, y) != 0
                 {
-                    println!(
+                    debug!(
                         "piece {} ou position ({},{}) invalide pour le joueur {}",
                         piece, x, y, sender
                     );
@@ -295,12 +295,12 @@ impl Game {
                 }
 
                 let Some(cost) = self.pieces.get_piece_cost(piece) else {
-                    println!("piece {} not found", piece);
+                    error!("piece {} not found", piece);
                     return reject();
                 };
 
                 if cost < 0 || self.players_points[sender as usize] < cost as usize {
-                    println!(
+                    debug!(
                         "player {} has {} points but piece {} costs {}",
                         sender, self.players_points[sender as usize], piece, cost
                     );
@@ -321,7 +321,7 @@ impl Game {
                     for kx in 0..size {
                         if self.board.get(kx, ky) == king_id {
                             king_position = Some((kx, ky));
-                            println!(
+                            debug!(
                                 "king (id: {}) found for player {} at position ({},{})",
                                 king_id, sender, kx, ky
                             );
@@ -335,7 +335,7 @@ impl Game {
                 }
 
                 let Some((kx, ky)) = king_position else {
-                    println!("king not found for player {}", sender);
+                    error!("king not found for player {}", sender);
                     return reject();
                 };
 
@@ -343,7 +343,7 @@ impl Game {
                 let dy = (y as isize - ky as isize).abs();
 
                 if dx > 1 || dy > 1 || (dx == 0 && dy == 0) {
-                    println!(
+                    debug!(
                         "spawn_piece: position ({},{}) is not adjacent to king at ({},{}) for player {}",
                         x, y, kx, ky, sender
                     );
@@ -357,7 +357,7 @@ impl Game {
                 self.board.set(x, y, piece_id);
                 self.end_turn();
 
-                println!(
+                debug!(
                     "number of pieces ({}) of {}",
                     self.board
                         .get_number_alive_pieces_of_player(&self.pieces, self.player_playing),
@@ -371,7 +371,7 @@ impl Game {
                     <= 1
                 //le roi est une pièce
                 {
-                    println!("effectivement plus de pièces");
+                    debug!("effectivement plus de pièces");
                     self.has_moved = true;
                     self.players_points[self.player_playing as usize] += 1;
                     special = "buy_piece";
@@ -403,7 +403,7 @@ impl Game {
 
                 self.end_turn();
 
-                println!(
+                debug!(
                     "number of pieces ({}) of {}",
                     self.board
                         .get_number_alive_pieces_of_player(&self.pieces, self.player_playing),
@@ -417,7 +417,7 @@ impl Game {
                     <= 1
                 //le roi est une pièce
                 {
-                    println!("effectivement plus de pièces");
+                    debug!("effectivement plus de pièces");
                     self.has_moved = true;
                     self.players_points[self.player_playing as usize] += 1;
                     special = "buy_piece";
@@ -461,7 +461,7 @@ impl Game {
     ) -> (Vec<usize>, Vec<usize>, Vec<i8>) {
         //vérifier légalité mouvement
         let id = self.board.get(ox as usize, oy as usize);
-        println!(
+        debug!(
             " id {} - player {}*{}",
             id,
             player,
@@ -469,7 +469,7 @@ impl Game {
         );
         if self.is_piece_of(id, player) {
             //la pièce appartient bien au joueur
-            println!(
+            debug!(
                 "player {} is playing et la piece appartient au joueur",
                 player
             );

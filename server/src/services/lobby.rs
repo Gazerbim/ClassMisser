@@ -1,7 +1,7 @@
-use std::usize::MAX;
-
+use log::debug;
 use mio::Token;
 use serde_json::Value;
+use std::usize::MAX;
 
 use crate::services::{account_manager::AccountManager, chat::Chat, clients::Clients, game::Game};
 
@@ -77,9 +77,6 @@ impl Lobby {
 
     pub fn get_players(&self) -> Vec<Token> {
         let mut players: Vec<Token> = Vec::new();
-        // for i in 0..self.list_players.len() {
-        //     println!("{}", self.list_players[i].0);
-        // }
         for i in 0..self.number_of_players {
             if i < self.list_players.len() as i8 {
                 players.push(self.list_players[i as usize]);
@@ -151,8 +148,8 @@ impl Lobby {
     }
 
     pub fn remove_player(&mut self, player_token: &Token) -> usize {
-        println!("len: {}", self.list_players.len());
-        println!("states: {}", self.player_states.len());
+        debug!("len: {}", self.list_players.len());
+        debug!("states: {}", self.player_states.len());
         let mut index_removed = MAX;
         for i in 0..self.list_players.len() {
             if self.list_players[i] == *player_token {
@@ -162,11 +159,11 @@ impl Lobby {
                         self.list_players.remove(self.number_of_players as usize);
                     } else {
                         if self.player_states[i] != PlayerState::Lost {
-                            println!("disconnected !");
+                            debug!("disconnected !");
                             self.player_states[i] = PlayerState::Disconnected;
                         } else {
                             self.player_states[i] = PlayerState::RageQuit;
-                            println!("rage quit!");
+                            debug!("rage quit!");
                         }
                         self.game.set_player_afk_state(i, true);
                         if self.game.get_player_playing() == i as i8
