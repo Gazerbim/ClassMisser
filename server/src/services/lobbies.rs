@@ -64,7 +64,7 @@ impl Lobbies {
 
     pub fn get_lobby_id_by_name(&self, name: &String) -> Option<usize> {
         for k in self.list.keys() {
-            if self.list.get(k).unwrap().name == *name {
+            if self.list.get(k).unwrap().get_name() == *name {
                 return Some(k.clone());
             }
         }
@@ -74,7 +74,7 @@ impl Lobbies {
     pub fn get_lobby_name_by_id(&self, id: usize) -> Option<String> {
         for k in self.list.keys() {
             if *k == id {
-                return Some(self.list.get(k).unwrap().name.clone());
+                return Some(self.list.get(k).unwrap().get_name().clone());
             }
         }
         None
@@ -91,8 +91,8 @@ impl Lobbies {
         let mut data_value: Value = serde_json::json!({});
         let mut lobby_name_to_delete = "".to_string();
         for l in self.list.values_mut() {
-            if l.name == lobby_name {
-                let old_player_playing = l.game.get_player_playing();
+            if l.get_name() == lobby_name {
+                let old_player_playing = l.get_game().get_player_playing();
                 let removed_index = l.remove_player(&player_token);
                 let mut players: Vec<String> = Vec::new();
                 let mut spectators: Vec<String> = Vec::new();
@@ -111,11 +111,11 @@ impl Lobbies {
                     spectators.push(username);
                 }
                 let mut player_playing: i8 = -1;
-                if old_player_playing != l.game.get_player_playing() {
-                    player_playing = l.game.get_player_playing();
+                if old_player_playing != l.get_game().get_player_playing() {
+                    player_playing = l.get_game().get_player_playing();
                 }
                 if l.is_lobby_empty() {
-                    lobby_name_to_delete = l.name.clone();
+                    lobby_name_to_delete = l.get_name();
                     //pas besoin de massage, plus de joueurs dans le lobby
                 } else {
                     if l.lobby_is_in_game() {
@@ -205,7 +205,7 @@ impl Lobbies {
         let to_remove: Vec<usize> = self
             .list
             .keys()
-            .filter(|k| self.list.get(k).unwrap().name == name)
+            .filter(|k| self.list.get(k).unwrap().get_name() == name)
             .cloned()
             .collect();
         self.availables_ids_for_lobby.extend(&to_remove);
@@ -229,7 +229,7 @@ impl Lobbies {
                 let mut lobby_list: Vec<String> = Vec::new();
                 for k in self.list.keys() {
                     match self.list.get(k) {
-                        Some(l) => lobby_list.push(l.name.clone()),
+                        Some(l) => lobby_list.push(l.get_name()),
                         None => {}
                     }
                 }
@@ -267,18 +267,11 @@ impl Lobbies {
                 }
                 self.list.insert(
                     new_id,
-                    Lobby {
-                        name: data["name"].to_string().clone()
-                            [1..(data["name"].to_string().len() - 1)]
+                    Lobby::new(
+                        data["name"].to_string().clone()[1..(data["name"].to_string().len() - 1)]
                             .to_string(),
-                        list_players: vec![sender],
-                        in_game: false,
-                        owner: sender,
-                        game: Game::empty(),
-                        chat: Chat::new(),
-                        number_of_players: 0,
-                        player_states: Vec::new(),
-                    },
+                        sender,
+                    ),
                 );
                 response_header = "created_lobby";
 
@@ -293,12 +286,12 @@ impl Lobbies {
                     "in_game": false,
                 });
                 for l in self.list.values_mut() {
-                    if l.name
+                    if l.get_name()
                         == data["name"].to_string().clone()[1..(data["name"].to_string().len() - 1)]
                             .to_string()
                     {
                         let mut already_in = false;
-                        for p in l.list_players.iter() {
+                        for p in l.get_all_players().iter() {
                             if *p == sender {
                                 already_in = true;
                                 break;
@@ -341,8 +334,8 @@ impl Lobbies {
                 let name = data["name"].to_string();
                 let name = name.clone()[1..name.len() - 1].to_string();
                 for l in self.list.values_mut() {
-                    if l.name == name {
-                        broadcast = l.name.clone();
+                    if l.get_name() == name {
+                        broadcast = l.get_name();
                         let mut players: Vec<String> = Vec::new();
                         let mut spectators: Vec<String> = Vec::new();
                         for t in l.get_players() {

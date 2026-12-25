@@ -329,8 +329,7 @@ impl Server {
             .list
             .get(&lobby)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Lobby introuvable"))?
-            .list_players
-            .clone();
+            .get_all_players();
 
         self.send_to_clients(&tokens, message)?;
 

@@ -1,4 +1,4 @@
-use log::{debug, error};
+use log::{debug, error, info};
 use mio::Token;
 use serde_json::Value;
 use std::usize::MAX;
@@ -14,17 +14,31 @@ pub enum PlayerState {
 }
 
 pub struct Lobby {
-    pub name: String,
-    pub list_players: Vec<Token>,
-    pub in_game: bool,
-    pub owner: Token,
-    pub game: Game,
-    pub number_of_players: i8, //nombre de joueurs, pas nombre de connectés dans le lobby
-    pub player_states: Vec<PlayerState>,
-    pub chat: Chat, //miaou
+    name: String,
+    list_players: Vec<Token>,
+    in_game: bool,
+    owner: Token,
+    game: Game,
+    number_of_players: i8, //nombre de joueurs, pas nombre de connectés dans le lobby
+    player_states: Vec<PlayerState>,
+    chat: Chat, //miaou
 }
 
 impl Lobby {
+    pub fn new(name: String, sender: Token) -> Lobby {
+        info!("{} created new lobby named {}", sender.0, &name);
+        Lobby {
+            name: name,
+            list_players: vec![sender],
+            in_game: false,
+            owner: sender,
+            game: Game::empty(),
+            chat: Chat::new(),
+            number_of_players: 0,
+            player_states: Vec::new(),
+        }
+    }
+
     pub fn start_game(
         &mut self,
         number_team: i8,
@@ -59,8 +73,16 @@ impl Lobby {
         Token(0)
     }
 
-    pub fn get_name(self) -> String {
+    pub fn get_name(&self) -> String {
         self.name.clone()
+    }
+
+    pub fn get_owner(&self) -> Token {
+        self.owner
+    }
+
+    pub fn get_game(&self) -> &Game {
+        &self.game
     }
 
     pub fn get_number_players_in_lobby(&self) -> usize {
@@ -289,13 +311,7 @@ impl Lobby {
                     }
                 }
                 "chat" => {
-                    let mut n_sender = match self.list_players.iter().position(|&t| t == sender) {
-                        Some(_n) => _n,
-                        None => {
-                            error!("Did not find sender number. Used 5 instead (sepctator value).");
-                            5
-                        }
-                    };
+                    let mut n_sender = _sender;
                     if n_sender >= self.number_of_players as usize {
                         n_sender = 5;
                     }
