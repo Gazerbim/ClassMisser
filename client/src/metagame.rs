@@ -209,7 +209,20 @@ impl Metagame {
                 self.state = State::Home;
             }
         } else if self.state == State::InLobby {
-            self.in_lobby.handling_events(&self.engine);
+            if self.engine.is_key_pressed(console_engine::KeyCode::Tab)
+                && self.in_lobby.get_creator_privilage()
+            {
+                if self.focus == Focus::Game {
+                    self.focus = Focus::Chat;
+                } else {
+                    self.focus = Focus::Game;
+                }
+            }
+            if self.focus == Focus::Chat {
+                self.chat.handling_events(&self.engine);
+            } else {
+                self.in_lobby.handling_events(&self.engine);
+            }
             if self.engine.is_key_pressed(console_engine::KeyCode::Esc) {
                 //envoyer une requête pour quitter le lobby
                 let mut req =
@@ -310,6 +323,8 @@ impl Metagame {
                 self.client.send(&req);
             }
             self.in_lobby.update();
+            self.chat
+                .update(&mut self.client, &self.in_lobby.get_name());
         } else if self.state == State::InGame {
             self.game.update();
             match self.game.send_request() {
@@ -390,7 +405,12 @@ impl Metagame {
                 .display(&mut self.engine, (left_third, top_left));
         } else if self.state == State::InLobby {
             self.in_lobby
-                .display(&mut self.engine, (left_third, top_left));
+                .display(&mut self.engine, (left_third - 28, top_left));
+            self.chat.display(
+                &mut self.engine,
+                self.game.get_team_colors(),
+                self.focus == Focus::Chat,
+            );
         } else if self.state == State::InGame {
             self.game
                 .display(&mut self.engine, self.focus == Focus::Game);
@@ -480,6 +500,7 @@ impl Metagame {
                 Some(_n) => {
                     self.in_lobby.set_creator(false);
                     self.in_lobby.set_name(String::from(_n));
+                    self.focus = Focus::Chat;
                     match response.data["lobby_info"]["in_game"].as_bool() {
                         Some(true) => {
                             let false_response = Response {
@@ -489,16 +510,6 @@ impl Metagame {
                                     .unwrap(),
                             };
                             self.read_game_server_response(false_response);
-                            // let req = serde_json::json!({
-                            //     "type": "lobbies",
-                            //     "header": "hello_lobby",
-                            //     "data": serde_json::json!({
-                            //         "name": &self.in_lobby.get_name()
-                            //     })
-                            // })
-                            // .to_string()
-                            //     + "$";
-                            // self.client.send(&req);
                         }
                         Some(false) => {
                             self.state = State::InLobby;
@@ -575,11 +586,13 @@ impl Metagame {
                 //reset l'état d'une potentielle partie précédente
                 self.game = Game::new();
                 self.chat = Chat::new();
+                self.chat.set_username(&self.username);
                 self.popup_quit_game = Popup::new(
                     "Quoi ?! VoUs VoUlEz QuItTeR lA pArTiE ?!!".to_string(),
                     "non".to_string(),
                     "oui".to_string(),
                 );
+                self.focus = Focus::Game;
 
                 //initialise réeellement la partie
                 let new_color = match response.data["color"].as_i64() {

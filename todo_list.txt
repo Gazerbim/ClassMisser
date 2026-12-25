@@ -1,6 +1,6 @@
 En vrac:
--> mettre le chat directement dans le lobby plutot que dans la partie
--> ajouter indicateur de la dernière pièce qui a bougé
 -> sycrhronisation version client/serveur
+-> ajouter indicateur de la dernière pièce qui a bougé
 -> lorsqu'un spectateur arrive dans la partie, il n'a pas les points (mis à jour dès qu'un joueur joue donc c'est relativement ok)
+-> l'owner d'un lobby peut lanncer une partie avec pas assez de joueurs. Elle se jouera avec le nombre de jouers présents (ex: l'owner veut jouer à 4 mais il n'y a que 3 joueurs. S'il appuie sur entrée la partie se joue avec 3 joueurs. Je pense que c'est un bug qui peut être une feature, c'est ok ça ne gêne pas.)
 -> retirer polars

@@ -37,7 +37,7 @@ impl Chat {
     }
 
     pub fn handling_events(&mut self, e: &ConsoleEngine) {
-        if self.buffer.len() + self.username.len() - 1 < 3 * self.length as usize - 2 {
+        if self.buffer.len() + self.username.len() < 3 * self.length as usize - 1 {
             let chars = [
                 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p',
                 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z',
