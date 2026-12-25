@@ -197,13 +197,27 @@ impl Board {
                 (screen_x + 2) as i32,
                 (screen_y + 1) as i32,
                 //get the second caracter of the label, if it exists, otherwise use a space
-                pixel::pxl_fbg(pieces.get_piece_from_id(value).get_label(selected_texture).chars().nth(1).unwrap_or(' '), Color::Black, color),
+                pixel::pxl_fbg(
+                    pieces
+                        .get_piece_from_id(value)
+                        .get_label(selected_texture)
+                        .chars()
+                        .nth(1)
+                        .unwrap_or(' '),
+                    Color::Black,
+                    color,
+                ),
             );
             engine.set_pxl(
                 (screen_x + 1) as i32,
                 (screen_y + 1) as i32,
                 pixel::pxl_fbg(
-                    pieces.get_piece_from_id(value).get_label(selected_texture).chars().nth(0).unwrap_or(' '),
+                    pieces
+                        .get_piece_from_id(value)
+                        .get_label(selected_texture)
+                        .chars()
+                        .nth(0)
+                        .unwrap_or(' '),
                     Color::Black,
                     color,
                 ),
@@ -231,7 +245,7 @@ impl Board {
                         .any(|m| m.x == x as i8 && m.y == y as i8),
                     pieces,
                     team_colors,
-                    selected_texture
+                    selected_texture,
                 );
             }
         }
@@ -260,14 +274,6 @@ impl Board {
 
     pub fn get_selected(&self) -> (usize, usize) {
         self.selected
-    }
-
-    fn move_piece(&mut self, x_from: usize, y_from: usize, x_to: usize, y_to: usize) -> i8 {
-        let what_is_to = self.get(x_to, y_to);
-        self.set(x_to, y_to, self.get(x_from, y_from));
-        self.set(x_from, y_from, 0);
-
-        return what_is_to;
     }
 
     pub fn move_selected_area(&mut self, dx: i8, dy: i8) {
@@ -314,13 +320,5 @@ impl Board {
 
     pub fn is_selected_highlighted(&self) -> bool {
         return self.is_highlighted(self.selected.0, self.selected.1);
-    }
-
-    fn is_occupied(&self, x: usize, y: usize) -> bool {
-        return self.get(x, y) > 0;
-    }
-
-    fn get_selected_piece_id(&self) -> i8 {
-        return self.get(self.selected_piece.0, self.selected_piece.1);
     }
 }
